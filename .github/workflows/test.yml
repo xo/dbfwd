@@ -38,7 +38,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # The nightly run leaves out macOS. GitHub often has no macOS runner
+        # free at night, and the job is then canceled and fails the run. The
+        # code is the same as the code that a push already tested on macOS.
+        os: ${{ github.event_name == 'schedule' && fromJSON('["ubuntu-latest", "windows-latest"]') || fromJSON('["ubuntu-latest", "macos-latest", "windows-latest"]') }}
     steps:
       - name: Check out
         uses: actions/checkout@v5

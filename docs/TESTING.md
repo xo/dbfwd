@@ -247,7 +247,7 @@ GitHub Actions. `.github/workflows/test.yml` holds three jobs.
 
 | Job | When | What |
 | --- | --- | --- |
-| Unit | Every push and pull request, on `ubuntu-latest`, `macos-latest` and `windows-latest` | Vet, the unit tests and the replay tests, with `-race -count=2`. Lint of both modules and the formatting check run on Linux only |
+| Unit | Every push and pull request, on `ubuntu-latest`, `macos-latest` and `windows-latest`. At night, on `ubuntu-latest` and `windows-latest` only, because GitHub often has no macOS runner free then | Vet, the unit tests and the replay tests, with `-race -count=2`. Lint of both modules and the formatting check run on Linux only |
 | Cluster | Every push and pull request, on `ubuntu-latest` | One job per light suite. Each job checks out `dbmeta` at a pinned release, asks `dbrun` for its own kind cluster under docker, and runs one suite |
 | Nightly | Once a night, and by hand | Every suite that passes on a standard runner, one job each |
 
