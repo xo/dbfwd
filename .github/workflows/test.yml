@@ -155,7 +155,6 @@ jobs:
         # - TestOracleMySQLOperator, TestPerconaXtraDB, TestPerconaServer,
         #   TestVitess and TestOpenEverest. Their database is not ready within
         #   ten minutes on a standard runner.
-        # - TestOpenSearch. Its port-forward exits while the cluster settles.
         suite:
           - TestCNPG|TestLeastRBAC
           - TestMariaDBOperator
@@ -165,6 +164,7 @@ jobs:
           - TestStackGres
           - TestTiDB
           - TestECK
+          - TestOpenSearch
           - TestSolr
           - TestAltinityClickHouse
           - TestCassOperator

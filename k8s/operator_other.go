@@ -2,6 +2,7 @@ package k8s
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/xo/dbfwd"
 )
@@ -31,8 +32,11 @@ var eck = &operator{
 	roleOf: func(string, string) string { return "" },
 }
 
-// openSearch is the OpenSearch Kubernetes Operator, read at v3.0.0. The
-// Service has the name that the CR gives it.
+// openSearch is the OpenSearch Kubernetes Operator, read at v3.0.0. dbfwd
+// selects the pods of the node pools and not the pods of the Service. The
+// Service also selects the bootstrap pod, which runs only while the cluster
+// forms, and which has no node pool label. The operator 2.x writes the CRs of
+// the group opensearch.opster.io, with labels under opster.io.
 var openSearch = &operator{
 	name:     "OpenSearch Operator",
 	key:      "opensearch-operator",
@@ -49,9 +53,22 @@ var openSearch = &operator{
 			port = 9200
 		}
 		tls := cr.get("spec", "security", "tls", "http") != nil && cr.get("spec", "security", "tls", "http", "enabled") != false
+		prefix := "opensearch.org/"
+		if groupOf(cr) == "opensearch.opster.io" {
+			prefix = "opster.io/"
+		}
+		var pools []string
+		for _, p := range cr.list("spec", "nodePools") {
+			if c := p.str("component"); c != "" {
+				pools = append(pools, c)
+			}
+		}
+		if len(pools) == 0 {
+			return nil, fmt.Errorf("reading the node pools of the OpenSearchCluster %s: %w", name, dbfwd.ErrNotFound)
+		}
 		return &found{
 			scheme:  "opensearch",
-			forward: "service/" + orDefault(cr.str("spec", "general", "serviceName"), name),
+			pods:    prefix + "opensearch-cluster=" + name + "," + prefix + "opensearch-nodepool in (" + strings.Join(pools, ",") + ")",
 			port:    port,
 			role:    pick(role),
 			tls:     tls,

@@ -401,6 +401,70 @@ func TestMariaDBOperator(t *testing.T) {
 	}
 }
 
+// TestOpenSearchSkipsTheBootstrapPod checks that dbfwd forwards to a node pod
+// and not to the bootstrap pod, which the Service also selects, and which ends
+// when the cluster has formed. The bootstrap pod sorts first by name.
+func TestOpenSearchSkipsTheBootstrapPod(t *testing.T) {
+	t.Parallel()
+	r := newFake()
+	r.add("opensearchclusters.opensearch.org", map[string]any{
+		"apiVersion": "opensearch.org/v1",
+		"metadata":   meta("os", nil),
+		"spec": map[string]any{
+			"general":   map[string]any{"httpPort": 9200, "serviceName": "os"},
+			"nodePools": []any{map[string]any{"component": "nodes"}},
+		},
+	})
+	r.add("service", map[string]any{
+		"metadata": meta("os", nil),
+		"spec": map[string]any{
+			"selector": map[string]any{"opensearch.org/opensearch-cluster": "os"},
+			"ports":    []any{map[string]any{"port": 9200}},
+		},
+	})
+	r.add("pod", map[string]any{
+		"metadata": meta("os-bootstrap-0", map[string]string{"opensearch.org/opensearch-cluster": "os"}, "opensearch.org/v1", "OpenSearchCluster", "os"),
+	})
+	r.add("pod", map[string]any{
+		"metadata": meta("os-nodes-0", map[string]string{
+			"opensearch.org/opensearch-cluster":  "os",
+			"opensearch.org/opensearch-nodepool": "nodes",
+		}, "apps/v1", "StatefulSet", "os-nodes"),
+	})
+	r.add("secret", secret("os-admin-password", map[string]string{"username": "admin", "password": "admin-pass"}))
+	o, err := open(t, r, "k+opensearch-operator://os.search/")
+	if err != nil {
+		t.Fatalf("Open error = %v", err)
+	}
+	if u := localOf(t, o); u.User.Username() != "admin" {
+		t.Errorf("local URL = %s, expected the user admin", o.URL)
+	}
+	if !strings.Contains(r.forwards[0], "pod/os-nodes-0 :9200") {
+		t.Errorf("forward = %q, expected pod/os-nodes-0 :9200", r.forwards[0])
+	}
+}
+
+// TestOpenSearchOldGroup checks that a CR of the operator 2.x selects its pods
+// by the labels under opster.io.
+func TestOpenSearchOldGroup(t *testing.T) {
+	t.Parallel()
+	f, err := openSearch.build(object{
+		"apiVersion": "opensearch.opster.io/v1",
+		"metadata":   map[string]any{"name": "os"},
+		"spec": map[string]any{"nodePools": []any{
+			map[string]any{"component": "masters"},
+			map[string]any{"component": "data"},
+		}},
+	}, "")
+	if err != nil {
+		t.Fatalf("build error = %v", err)
+	}
+	const expected = "opster.io/opensearch-cluster=os,opster.io/opensearch-nodepool in (masters,data)"
+	if f.pods != expected {
+		t.Errorf("pods = %q, expected %q", f.pods, expected)
+	}
+}
+
 func TestOpenEverest(t *testing.T) {
 	t.Parallel()
 	r := newFake()
