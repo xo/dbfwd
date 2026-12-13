@@ -50,6 +50,9 @@ spec:
 			t.Helper()
 			waitFor(t, ns, "cassandradatacenters.cassandra.datastax.com/dc1", "--for=condition=Ready")
 		},
+		listed: []row{
+			{kind: "CassandraDatacenter", name: "dc1", user: "test-superuser", database: ""},
+		},
 		checks: func(t *testing.T, ns string) []check {
 			t.Helper()
 			return []check{
@@ -91,6 +94,9 @@ spec:
 		ready: func(t *testing.T, ns string) {
 			t.Helper()
 			waitFor(t, ns, "scyllaclusters.scylla.scylladb.com/scylla", "--for=condition=Available=True")
+		},
+		listed: []row{
+			{kind: "ScyllaCluster", name: "scylla", user: "", database: ""},
 		},
 		checks: func(t *testing.T, ns string) []check {
 			t.Helper()
@@ -141,6 +147,9 @@ spec:
 				_, err := c.run("--namespace", ns, "get", "secret", "adb-root-password")
 				return err
 			})
+		},
+		listed: []row{
+			{kind: "ArangoDeployment", name: "adb", user: "root", database: ""},
 		},
 		checks: func(t *testing.T, ns string) []check {
 			t.Helper()
@@ -199,6 +208,9 @@ spec:
 			_, _ = c.run("--namespace", ns, "delete", "pod", "crate-data-hot-crate1-0", "--wait=false")
 			waitFor(t, ns, "cratedbs.cloud.crate.io/crate1", "--for=jsonpath={.status.crateDBStatus.health}=GREEN")
 		},
+		listed: []row{
+			{kind: "CrateDB", name: "crate1", user: "system", database: ""},
+		},
 		checks: func(t *testing.T, ns string) []check {
 			t.Helper()
 			return []check{
@@ -237,6 +249,9 @@ func TestCouchbase(t *testing.T) {
 			cmd := exec.CommandContext(context.Background(), "helm", "--kube-context", c.context, "uninstall", "cb", "--namespace", ns, "--wait")
 			cmd.Env = c.env()
 			_ = cmd.Run()
+		},
+		listed: []row{
+			{kind: "CouchbaseCluster", name: "cb", user: "Administrator", database: ""},
 		},
 		checks: func(t *testing.T, ns string) []check {
 			t.Helper()

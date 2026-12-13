@@ -136,6 +136,9 @@ such as `SELECT 1`. It checks:
 4. After the primary pod is deleted, or a failover moves the primary, the same
    URL reaches the new primary (D16).
 5. `Close` stops `kubectl` and frees the local port.
+6. `List` on the namespace shows each database of the fixture as one row,
+   and shows nothing else. The URL of each row reaches that database, as the
+   default user.
 
 ### Least RBAC
 
@@ -200,7 +203,7 @@ namespace `dbfwd-<suite>`, and deletes that namespace when it ends. Set
 | --- | --- |
 | `TestCNPG` | CloudNativePG: the cluster, its Services, a pod, a Pooler and its pod, a Database, both user parts, three errors, a failover that the forward follows to the new primary, `Close` |
 | `TestLeastRBAC` | The least RBAC of D10, and the error when a Secret is not allowed |
-| `TestMariaDBOperator`, `TestMOCO` | mariadb-operator, standalone and with replication, and MOCO |
+| `TestMariaDBOperator`, `TestMOCO` | mariadb-operator, standalone, with replication and through a MaxScale, and MOCO |
 | `TestZalando`, `TestCrunchyPGO`, `TestStackGres` | The PostgreSQL operators of tier 1 |
 | `TestOracleMySQLOperator`, `TestPerconaXtraDB`, `TestPerconaServer`, `TestTiDB`, `TestVitess` | The MySQL operators of tier 1 |
 | `TestECK`, `TestOpenSearch`, `TestSolr`, `TestAltinityClickHouse` | Search and analytics |

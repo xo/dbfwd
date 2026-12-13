@@ -45,6 +45,9 @@ spec:
 			t.Helper()
 			waitFor(t, ns, "elasticsearches.elasticsearch.k8s.elastic.co/es", "--for=jsonpath={.status.health}=green")
 		},
+		listed: []row{
+			{kind: "Elasticsearch", name: "es", user: "elastic", database: ""},
+		},
 		checks: func(t *testing.T, ns string) []check {
 			t.Helper()
 			return []check{
@@ -93,6 +96,9 @@ spec:
 				_, err := c.run("--namespace", ns, "wait", "--timeout=30s", "pod/os-nodes-0", "--for=condition=Ready")
 				return err
 			})
+		},
+		listed: []row{
+			{kind: "OpenSearchCluster", name: "os", user: "admin", database: ""},
 		},
 		checks: func(t *testing.T, ns string) []check {
 			t.Helper()
@@ -146,6 +152,9 @@ spec:
 			t.Helper()
 			waitFor(t, ns, "solrclouds.solr.apache.org/solr", "--for=jsonpath={.status.readyReplicas}=1")
 		},
+		listed: []row{
+			{kind: "SolrCloud", name: "solr", user: "admin", database: ""},
+		},
 		checks: func(t *testing.T, ns string) []check {
 			t.Helper()
 			return []check{
@@ -192,6 +201,9 @@ spec:
 		ready: func(t *testing.T, ns string) {
 			t.Helper()
 			waitFor(t, ns, "clickhouseinstallations.clickhouse.altinity.com/ch", "--for=jsonpath={.status.status}=Completed")
+		},
+		listed: []row{
+			{kind: "ClickHouseInstallation", name: "ch", user: "default", database: "default"},
 		},
 		checks: func(t *testing.T, ns string) []check {
 			t.Helper()

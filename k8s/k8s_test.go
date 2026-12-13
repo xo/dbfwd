@@ -401,6 +401,94 @@ func TestMariaDBOperator(t *testing.T) {
 	}
 }
 
+// addMaxScale adds the MariaDB maria, with replication, and the MaxScale
+// maria-mxs in front of it, with a rw and a ro service. ref is the
+// spec.mariaDbRef of the MaxScale.
+func addMaxScale(r *fakeRunner, ref map[string]any) {
+	r.add("mariadbs.k8s.mariadb.com", map[string]any{
+		"metadata": meta("maria", nil),
+		"spec": map[string]any{
+			"username":    "shop",
+			"database":    "shop",
+			"replication": map[string]any{"enabled": true},
+		},
+	})
+	r.add("secret", secret("maria-password", map[string]string{"password": "shop-pass"}))
+	r.add("secret", secret("maria-root", map[string]string{"password": "root-pass"}))
+	addService(r, "maria-primary")
+	r.add("maxscales.k8s.mariadb.com", map[string]any{
+		"metadata": meta("maria-mxs", nil),
+		"spec": map[string]any{
+			"mariaDbRef": ref,
+			"services": []any{
+				map[string]any{"name": "rw-router", "router": "readwritesplit", "listener": map[string]any{"port": 3306}},
+				map[string]any{
+					"name": "rconn-slave-router", "router": "readconnroute",
+					"params":   map[string]any{"router_options": "slave"},
+					"listener": map[string]any{"port": 3308},
+				},
+			},
+		},
+	})
+	selector := map[string]string{"app.kubernetes.io/name": "maxscale", "app.kubernetes.io/instance": "maria-mxs"}
+	r.add("service", map[string]any{
+		"metadata": meta("maria-mxs", nil, "k8s.mariadb.com/v1alpha1", "MaxScale", "maria-mxs"),
+		"spec": map[string]any{
+			"selector": map[string]any{"app.kubernetes.io/name": "maxscale", "app.kubernetes.io/instance": "maria-mxs"},
+			"ports": []any{
+				map[string]any{"name": "admin", "port": 8989},
+				map[string]any{"name": "rw-router-listener", "port": 3306},
+				map[string]any{"name": "rconn-slave-router-listener", "port": 3308},
+			},
+		},
+	})
+	r.add("statefulset.apps", map[string]any{
+		"metadata": meta("maria-mxs", nil, "k8s.mariadb.com/v1alpha1", "MaxScale", "maria-mxs"),
+	})
+	r.add("pod", map[string]any{"metadata": meta("maria-mxs-0", selector, "apps/v1", "StatefulSet", "maria-mxs")})
+}
+
+func TestMariaDBMaxScale(t *testing.T) {
+	t.Parallel()
+	for _, test := range []struct{ raw, forward, kind string }{
+		{"k://maria-mxs.db/", "pod/maria-mxs-0 :3306", "MaxScale"},
+		{"k+mariadb-operator://maria-mxs.db/", "pod/maria-mxs-0 :3306", "MaxScale"},
+		{"k://maria-mxs.db/?role=ro", "pod/maria-mxs-0 :3308", "MaxScale"},
+		{"k://maria-mxs-0.db/", "pod/maria-mxs-0 :3306", "Pod"},
+	} {
+		t.Run(test.raw, func(t *testing.T) {
+			t.Parallel()
+			r := newFake()
+			addMaxScale(r, map[string]any{"name": "maria"})
+			o, err := open(t, r, test.raw)
+			if err != nil {
+				t.Fatalf("Open error = %v", err)
+			}
+			if !strings.HasSuffix(r.forwards[0], test.forward) {
+				t.Errorf("forward = %q, expected %s", r.forwards[0], test.forward)
+			}
+			u := localOf(t, o)
+			pass, _ := u.User.Password()
+			if u.Scheme != "mariadb" || u.User.Username() != "shop" || pass != "shop-pass" || u.Path != "/shop" {
+				t.Errorf("local URL = %s, expected the shop account of the MariaDB", o.URL)
+			}
+			if o.Target.Kind != test.kind || o.Target.Owner != "mariadb-operator MariaDB maria" {
+				t.Errorf("target = %+v, expected a %s owned by the MariaDB maria", o.Target, test.kind)
+			}
+		})
+	}
+}
+
+func TestMariaDBMaxScaleOtherNamespace(t *testing.T) {
+	t.Parallel()
+	// dbfwd never reads a namespace other than that of the URL
+	r := newFake()
+	addMaxScale(r, map[string]any{"name": "maria", "namespace": "other"})
+	if _, err := open(t, r, "k://maria-mxs.db/"); !errors.Is(err, dbfwd.ErrNotFound) {
+		t.Errorf("Open error = %v, expected %v", err, dbfwd.ErrNotFound)
+	}
+}
+
 // TestOpenSearchSkipsTheBootstrapPod checks that dbfwd forwards to a node pod
 // and not to the bootstrap pod, which the Service also selects, and which ends
 // when the cluster has formed. The bootstrap pod sorts first by name.
@@ -736,4 +824,66 @@ func TestNoErrorHoldsAPassword(t *testing.T) {
 			}
 		}
 	}
+}
+
+// TestPodPortOfService checks the port that dbfwd forwards to when an operator
+// matches through a Pod. A Service that selects the pod turns its port into
+// the target port, and a Service that does not select it says nothing about
+// the port of the pod.
+func TestPodPortOfService(t *testing.T) {
+	t.Parallel()
+	t.Run("selected", func(t *testing.T) {
+		t.Parallel()
+		// Solr listens on 8983 behind the Service port 80
+		r := newFake()
+		r.add("solrclouds.solr.apache.org", map[string]any{"metadata": meta("solr", nil)})
+		r.add("service", map[string]any{
+			"metadata": meta("solr-solrcloud-common", nil, "solr.apache.org/v1beta1", "SolrCloud", "solr"),
+			"spec": map[string]any{
+				"selector": map[string]any{"solr-cloud": "solr"},
+				"ports":    []any{map[string]any{"port": 80, "targetPort": "solr-client"}},
+			},
+		})
+		r.add("statefulset.apps", map[string]any{"metadata": meta("solr-solrcloud", nil, "solr.apache.org/v1beta1", "SolrCloud", "solr")})
+		r.add("pod", map[string]any{
+			"metadata": meta("solr-solrcloud-0", map[string]string{"solr-cloud": "solr"}, "apps/v1", "StatefulSet", "solr-solrcloud"),
+			"spec": map[string]any{"containers": []any{map[string]any{
+				"name": "solrcloud-node", "ports": []any{map[string]any{"name": "solr-client", "containerPort": 8983}},
+			}}},
+		})
+		if _, err := open(t, r, "k://solr-solrcloud-0.search/"); err != nil {
+			t.Fatalf("Open error = %v", err)
+		}
+		if !strings.HasSuffix(r.forwards[0], "pod/solr-solrcloud-0 :8983") {
+			t.Errorf("forward = %q, expected pod/solr-solrcloud-0 :8983", r.forwards[0])
+		}
+	})
+	t.Run("not selected", func(t *testing.T) {
+		t.Parallel()
+		// the Service of an InnoDBCluster selects the Router, which listens
+		// on 6446, and mysqld listens on 3306
+		r := newFake()
+		r.add("innodbclusters.mysql.oracle.com", map[string]any{
+			"metadata": meta("mycluster", nil),
+			"spec":     map[string]any{"secretName": "mypwds"},
+		})
+		r.add("secret", secret("mypwds", map[string]string{"rootUser": "root", "rootPassword": "root-pass"}))
+		r.add("service", map[string]any{
+			"metadata": meta("mycluster", nil, "mysql.oracle.com/v2", "InnoDBCluster", "mycluster"),
+			"spec": map[string]any{
+				"selector": map[string]any{"component": "mysqlrouter", "mysql.oracle.com/cluster": "mycluster"},
+				"ports":    []any{map[string]any{"port": 3306, "targetPort": 6446}},
+			},
+		})
+		r.add("statefulset.apps", map[string]any{"metadata": meta("mycluster", nil, "mysql.oracle.com/v2", "InnoDBCluster", "mycluster")})
+		r.add("pod", map[string]any{
+			"metadata": meta("mycluster-0", map[string]string{"component": "mysqld", "mysql.oracle.com/cluster": "mycluster"}, "apps/v1", "StatefulSet", "mycluster"),
+		})
+		if _, err := open(t, r, "k://mycluster-0.db/"); err != nil {
+			t.Fatalf("Open error = %v", err)
+		}
+		if !strings.HasSuffix(r.forwards[0], "pod/mycluster-0 :3306") {
+			t.Errorf("forward = %q, expected pod/mycluster-0 :3306", r.forwards[0])
+		}
+	})
 }

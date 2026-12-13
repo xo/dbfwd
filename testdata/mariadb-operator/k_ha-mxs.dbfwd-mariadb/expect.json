@@ -1,0 +1,10 @@
+{
+  "url": "k://ha-mxs.dbfwd-mariadb/?context=CONTEXT",
+  "namespace": "dbfwd-mariadb",
+  "user": "shop",
+  "database": "shop",
+  "kind": "MaxScale",
+  "name": "ha-mxs",
+  "owner": "mariadb-operator MariaDB ha",
+  "type": "mariadb"
+}

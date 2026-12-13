@@ -78,4 +78,7 @@ func TestMOCO(t *testing.T) {
 			c.connect(t, "moco", ch)
 		})
 	}
+	c.listed(t, ns, []row{
+		{kind: "MySQLCluster", name: "orders", user: "moco-writable", database: ""},
+	})
 }

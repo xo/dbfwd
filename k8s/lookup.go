@@ -437,9 +437,11 @@ func (l *lookup) fromPod(ctx context.Context, pod object) (*found, error) {
 			return nil, err
 		}
 		// the port of the operator is that of its Service, and the pod can
-		// listen on another, as Solr does behind port 80
+		// listen on another, as Solr does behind port 80. A Service that
+		// does not select the pod, such as the Router of the MySQL Operator
+		// in front of a mysqld pod, says nothing about the port of the pod.
 		if svc, ok := strings.CutPrefix(f.forward, "service/"); ok {
-			if s, err := l.k.get(ctx, "service", svc); err == nil {
+			if s, err := l.k.get(ctx, "service", svc); err == nil && selects(s, pod) {
 				f.port = podPort(s, pod, f.port)
 			}
 		}
@@ -455,6 +457,22 @@ func (l *lookup) fromPod(ctx context.Context, pod object) (*found, error) {
 	f.forward = "pod/" + name
 	f.target.Kind, f.target.Name = "Pod", name
 	return f, nil
+}
+
+// selects reports whether the selector of a Service matches the labels of a
+// pod.
+func selects(svc, pod object) bool {
+	selector := svc.strmap("spec", "selector")
+	if len(selector) == 0 {
+		return false
+	}
+	labels := pod.labels()
+	for k, v := range selector {
+		if labels[k] != v {
+			return false
+		}
+	}
+	return true
 }
 
 // podPort returns the port of a pod that a port of a Service reaches: its

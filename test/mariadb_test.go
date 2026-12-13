@@ -36,6 +36,12 @@ spec:
   replicas: 2
   replication: {enabled: true}
   storage: {size: 1Gi}
+---
+apiVersion: k8s.mariadb.com/v1alpha1
+kind: MaxScale
+metadata: {name: ha-mxs}
+spec:
+  mariaDbRef: {name: ha}
 `
 
 func TestMariaDBOperator(t *testing.T) {
@@ -44,6 +50,7 @@ func TestMariaDBOperator(t *testing.T) {
 	ns := c.namespace(t, "mariadb")
 	c.apply(t, ns, mariadbFixture)
 	c.kubectl(t, "--namespace", ns, "wait", "mariadb/maria", "mariadb/ha", "--for=condition=Ready", "--timeout=15m")
+	c.kubectl(t, "--namespace", ns, "wait", "maxscale/ha-mxs", "--for=condition=Ready", "--timeout=15m")
 	for _, ch := range []check{
 		{url: "k+mariadb-operator://maria." + ns + "/", user: "shop", database: "shop", kind: "MariaDB"},
 		{url: "k://maria." + ns + "/", user: "shop", database: "shop", kind: "MariaDB"},
@@ -53,10 +60,17 @@ func TestMariaDBOperator(t *testing.T) {
 		{url: "k://ha-primary." + ns + "/", user: "shop", database: "shop", kind: "Service"},
 		{url: "k://ha-secondary." + ns + "/", user: "shop", database: "shop", kind: "Service"},
 		{url: "k://ha." + ns + "/?role=ro", user: "shop", database: "shop", kind: "MariaDB"},
+		{url: "k://ha-mxs." + ns + "/", user: "shop", database: "shop", kind: "MaxScale"},
+		{url: "k://ha-mxs-0." + ns + "/", user: "shop", database: "shop", kind: "Pod"},
 	} {
 		t.Run(ch.folder(), func(t *testing.T) {
 			t.Helper()
 			c.connect(t, "mariadb-operator", ch)
 		})
 	}
+	c.listed(t, ns, []row{
+		{kind: "MariaDB", name: "maria", user: "shop", database: "shop"},
+		{kind: "MariaDB", name: "ha", user: "shop", database: "shop"},
+		{kind: "MaxScale", name: "ha-mxs", user: "shop", database: "shop"},
+	})
 }

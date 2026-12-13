@@ -71,6 +71,9 @@ spec:
 			waitFor(t, ns, "databaseclusters.everest.percona.com/shop", "--for=jsonpath={.status.status}=ready")
 			waitFor(t, ns, "pod", "--selector", "app.kubernetes.io/instance=shop,app.kubernetes.io/component=haproxy", "--for=condition=Ready")
 		},
+		listed: []row{
+			{kind: "DatabaseCluster", name: "shop", user: "root", database: ""},
+		},
 		checks: func(t *testing.T, ns string) []check {
 			t.Helper()
 			return []check{

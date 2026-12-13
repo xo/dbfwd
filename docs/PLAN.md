@@ -99,16 +99,10 @@ fake tool and recorded output for the tests (D12).
 
 ## Next steps
 
-1. Read the owner chain of the mariadb-operator `MaxScale` in the upstream
-   source, then add it to lookup step 2.
-2. Run the MySQL Operator suite where `container-registry.oracle.com` serves
-   its images. It skips on a machine where that registry stalls.
-3. Give the drivers of `usql` a way to accept the certificate of a TLS endpoint
+1. Give the drivers of `usql` a way to accept the certificate of a TLS endpoint
    through a forward, such as that of ECK, whose name is not `127.0.0.1`. This
    is work in `dbimp`.
-4. Tier 3 databases: add the pod spec rules of each in `docs/LOOKUP.md`.
-5. Make each cluster suite call `List` on its fixture, and check that the
-   database is one row with a URL that the suite resolves.
+2. Tier 3 databases: add the pod spec rules of each in `docs/LOOKUP.md`.
 
 ## Open questions
 

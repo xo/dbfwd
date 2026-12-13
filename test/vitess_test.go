@@ -186,6 +186,9 @@ func TestVitess(t *testing.T) {
 			waitPod(t, ns, "planetscale.com/component=vtgate")
 			waitPod(t, ns, "planetscale.com/component=vttablet")
 		},
+		listed: []row{
+			{kind: "VitessCluster", name: "vt", user: "user", database: "commerce"},
+		},
 		checks: func(t *testing.T, ns string) []check {
 			t.Helper()
 			return []check{

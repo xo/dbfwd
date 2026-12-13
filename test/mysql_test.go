@@ -50,6 +50,9 @@ spec:
 			waitFor(t, ns, "innodbclusters.mysql.oracle.com/mycluster", "--for=jsonpath={.status.cluster.status}=ONLINE")
 			rollout(t, ns, "deployment/mycluster-router")
 		},
+		listed: []row{
+			{kind: "InnoDBCluster", name: "mycluster", user: "root", database: ""},
+		},
 		checks: func(t *testing.T, ns string) []check {
 			t.Helper()
 			return []check{
@@ -92,6 +95,9 @@ spec:
 			t.Helper()
 			waitFor(t, ns, "perconaxtradbclusters.pxc.percona.com/shop", "--for=jsonpath={.status.state}=ready")
 		},
+		listed: []row{
+			{kind: "PerconaXtraDBCluster", name: "shop", user: "root", database: ""},
+		},
 		checks: func(t *testing.T, ns string) []check {
 			t.Helper()
 			return []check{
@@ -133,6 +139,9 @@ spec:
 		ready: func(t *testing.T, ns string) {
 			t.Helper()
 			waitFor(t, ns, "perconaservermysqls.ps.percona.com/shop", "--for=jsonpath={.status.state}=ready")
+		},
+		listed: []row{
+			{kind: "PerconaServerMySQL", name: "shop", user: "root", database: ""},
 		},
 		checks: func(t *testing.T, ns string) []check {
 			t.Helper()
@@ -186,6 +195,9 @@ spec:
 		ready: func(t *testing.T, ns string) {
 			t.Helper()
 			waitFor(t, ns, "tidbclusters.pingcap.com/basic", "--for=condition=Ready")
+		},
+		listed: []row{
+			{kind: "TidbCluster", name: "basic", user: "root", database: ""},
 		},
 		checks: func(t *testing.T, ns string) []check {
 			t.Helper()

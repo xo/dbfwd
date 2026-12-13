@@ -328,7 +328,7 @@ func (cl *cluster) connect(t *testing.T, suite string, ch check) *dbfwd.Forward 
 	if ch.user != anyValue && fwd.User != ch.user {
 		t.Errorf("%s: Forward.User = %q, expected %q", ch.url, fwd.User, ch.user)
 	}
-	if *update {
+	if dir != "" {
 		writeExpect(t, dir, raw, fwd)
 	}
 	return fwd

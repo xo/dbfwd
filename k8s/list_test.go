@@ -418,3 +418,32 @@ func TestListDatabaseOfTheSameName(t *testing.T) {
 		t.Errorf("entries =\n%s\nexpected\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }
+
+func TestListMaxScale(t *testing.T) {
+	t.Parallel()
+	// a MaxScale is a way into its MariaDB with pods of its own, so it is a
+	// row of its own
+	r := newFake()
+	const api = "k8s.mariadb.com/v1alpha1"
+	r.addListed("mariadbs.k8s.mariadb.com", "MariaDB", api, "db", map[string]any{
+		"metadata": map[string]any{"name": "maria"},
+		"spec":     map[string]any{"username": "shop", "database": "shop"},
+	})
+	r.addListed("maxscales.k8s.mariadb.com", "MaxScale", api, "db", map[string]any{
+		"metadata": map[string]any{"name": "maria-mxs"},
+		"spec":     map[string]any{"mariaDbRef": map[string]any{"name": "maria"}},
+	})
+	r.addListed("statefulsets.apps", "StatefulSet", "apps/v1", "db", map[string]any{"metadata": ownedMeta("maria-mxs", nil, api, "MaxScale", "maria-mxs")})
+	r.addListed("pods", "Pod", "v1", "db", readyPodObject(ownedMeta("maria-mxs-0", nil, "apps/v1", "StatefulSet", "maria-mxs"), map[string]any{}))
+	l, err := listWith(t, r, "k://*.db")
+	if err != nil {
+		t.Fatalf("List error = %v", err)
+	}
+	want := []summary{
+		{"db", "maria", "MariaDB", "mariadb", "mariadb-operator", "mariadb-operator MariaDB maria", "k://maria.db/", []string{"rw"}, 0, 0, []string{"shop"}, "Secret maria-password key password"},
+		{"db", "maria-mxs", "MaxScale", "mariadb", "mariadb-operator", "mariadb-operator MariaDB maria", "k://maria-mxs.db/", []string{"rw"}, 1, 1, []string{"shop"}, "Secret maria-password key password"},
+	}
+	if got := summarize(l); !reflect.DeepEqual(got, want) {
+		t.Errorf("entries =\n%+v\nexpected\n%+v", got, want)
+	}
+}

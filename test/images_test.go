@@ -131,6 +131,12 @@ func TestOfficialImages(t *testing.T) {
 				rollout(t, ns, w)
 			}
 		},
+		listed: []row{
+			{kind: "StatefulSet", name: "pgsts", user: "shop", database: "shop"},
+			{kind: "Deployment", name: "mysqldep", user: "shop", database: "shop"},
+			{kind: "StatefulSet", name: "mariadbfile", user: "root", database: "shop"},
+			{kind: "StatefulSet", name: "envfrom", user: "app", database: "app"},
+		},
 		checks: func(t *testing.T, ns string) []check {
 			t.Helper()
 			return []check{
@@ -196,6 +202,9 @@ func TestBitnamiPostgres(t *testing.T) {
 				"--set", "global.security.allowInsecureImages=true",
 				"--set", "image.repository=bitnamilegacy/postgresql",
 				"--set", "primary.persistence.size=1Gi", "--wait", "--timeout", "10m")
+		},
+		listed: []row{
+			{kind: "StatefulSet", name: "my-pg-postgresql", user: "postgres", database: "postgres"},
 		},
 		checks: func(t *testing.T, ns string) []check {
 			t.Helper()

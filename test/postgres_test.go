@@ -41,6 +41,9 @@ spec:
 			waitFor(t, ns, "postgresqls.acid.zalan.do/acid-test", "--for=jsonpath={.status.PostgresClusterStatus}=Running")
 			waitPod(t, ns, "cluster-name=acid-test,spilo-role=master")
 		},
+		listed: []row{
+			{kind: "postgresql", name: "acid-test", user: "app", database: "app"},
+		},
 		checks: func(t *testing.T, ns string) []check {
 			t.Helper()
 			return []check{
@@ -84,6 +87,9 @@ spec:
 				return err
 			})
 		},
+		listed: []row{
+			{kind: "PostgresCluster", name: "hippo", user: "app", database: "app"},
+		},
 		checks: func(t *testing.T, ns string) []check {
 			t.Helper()
 			primary := waitPod(t, ns, "postgres-operator.crunchydata.com/cluster=hippo,postgres-operator.crunchydata.com/role in (master,primary)")
@@ -124,6 +130,9 @@ spec:
 		ready: func(t *testing.T, ns string) {
 			t.Helper()
 			waitPod(t, ns, "stackgres.io/cluster-name=simple,role in (primary,master)")
+		},
+		listed: []row{
+			{kind: "SGCluster", name: "simple", user: "postgres", database: "postgres"},
 		},
 		checks: func(t *testing.T, ns string) []check {
 			t.Helper()

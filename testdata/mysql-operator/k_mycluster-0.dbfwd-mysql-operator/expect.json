@@ -1,0 +1,10 @@
+{
+  "url": "k://mycluster-0.dbfwd-mysql-operator/?context=CONTEXT",
+  "namespace": "dbfwd-mysql-operator",
+  "user": "root",
+  "database": "",
+  "kind": "Pod",
+  "name": "mycluster-0",
+  "owner": "MySQL Operator InnoDBCluster mycluster",
+  "type": "mysql"
+}

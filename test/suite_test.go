@@ -33,6 +33,9 @@ type suite struct {
 	checks   func(t *testing.T, ns string) []check
 	failures func(ns string) map[string]error
 
+	// listed holds each database that List must show in the namespace.
+	listed []row
+
 	// cleanup runs before the namespace is deleted, such as to uninstall a
 	// Helm release whose cluster-wide objects outlive the namespace.
 	cleanup func(ns string)
@@ -70,6 +73,7 @@ func (s suite) run(t *testing.T) {
 			c.connect(t, s.name, ch)
 		})
 	}
+	c.listed(t, ns, s.listed)
 	if s.failures != nil {
 		for raw, want := range s.failures(ns) {
 			t.Run(caseName(raw), func(t *testing.T) {

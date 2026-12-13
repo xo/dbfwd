@@ -24,10 +24,9 @@ another kind appears.
 
 1. A cluster CR of a supported operator, such as a CloudNativePG `Cluster`.
 2. Another resource of an operator that names a cluster: a CloudNativePG
-   `Pooler` or a CloudNativePG `Database`. A Pooler forwards to its own
-   Service, and a Database picks its database and its owner. The
-   mariadb-operator `MaxScale` waits until its owner chain is read from the
-   upstream source.
+   `Pooler`, a CloudNativePG `Database` or a mariadb-operator `MaxScale`. A
+   Pooler and a MaxScale forward to their own Service, and a Database picks
+   its database and its owner.
 3. A Service.
 4. A Helm release. `dbfwd` lists the Services in the namespace that carry the
    label `app.kubernetes.io/instance=<name>`. It must find exactly one
@@ -50,7 +49,8 @@ pg-rw, owned by CloudNativePG Cluster pg". `usql` shows that in `\conninfo`.
 
 A match from step 3, 5 or 6 can belong to an operator. `dbfwd` follows the
 owner references of the object up to a cluster CR, or to a resource of step
-2, such as the Pooler that owns a Service or the Deployment of PgBouncer. If it reaches one, it uses
+2, such as the Pooler that owns a Service or the Deployment of PgBouncer, or
+the MaxScale that owns a Service or a StatefulSet. If it reaches one, it uses
 the rules of that operator in `docs/OPERATORS.md`, and the Service or Pod
 picks the role: `pg-rw` is the primary, and `pg-ro` is a replica. If the URL
 also gives a `role` that disagrees, `Resolve` stops with an error (D6).
@@ -58,7 +58,9 @@ also gives a `role` that disagrees, `Resolve` stops with an error (D6).
 When an operator matches through a Pod, the port of the operator is that of
 its Service, so `dbfwd` turns it into the target port of the Service, by
 number or by the name of a container port. Solr listens on 8983 behind a
-Service on port 80.
+Service on port 80. `dbfwd` does this only when the Service selects the pod.
+The Service of a MySQL Operator `InnoDBCluster` selects the Router, which
+listens on 6446, and a mysqld pod listens on 3306.
 
 OpenEverest sets no owner reference to its `DatabaseCluster`. So when the walk
 ends at a Percona CR, `dbfwd` reads the `DatabaseCluster` with the same name.

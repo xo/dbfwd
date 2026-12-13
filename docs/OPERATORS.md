@@ -42,6 +42,7 @@ Release 26.10.2, from `mariadb-operator/mariadb-operator`. The scheme maps to
 | Secret of root | `spec.rootPasswordSecretKeyRef`. It defaults to `<name>-root`, key `password` |
 | Other users | The `User` CR, with `passwordSecretKeyRef` |
 | Service | `<name>-primary` when replication or Galera is on, else `<name>`. Port `spec.port`, default 3306 |
+| MaxScale | `MaxScale`, `k8s.mariadb.com/v1alpha1`, a proxy that the person makes. `spec.mariaDbRef` names the `MariaDB`, and it has no owner. dbfwd reads only a `MariaDB` in the namespace of the URL. Its Service has its name, with the port `admin` and one port for each listener of `spec.services`. A `readconnroute` service whose `router_options` name `slave` serves `ro`, and any other serves `rw`. The default is one `readwritesplit` service on 3306. MaxScale checks a password against the `MariaDB`, whose users have the host `%`, so the accounts of the `MariaDB` work through it |
 
 ## MOCO
 
@@ -91,7 +92,7 @@ PostgreSQL v3.1.0 and Percona MongoDB v1.23.1.
 | Operator | Service to cluster | Pod to cluster | Primary pod |
 | --- | --- | --- | --- |
 | CloudNativePG | Owner is the `Cluster`. Label `cnpg.io/cluster` | Owner is the `Cluster`. There is no StatefulSet | Label `cnpg.io/instanceRole=primary` |
-| mariadb-operator | Owner is the `MariaDB`. The Service has no label of the operator, so the owner is the only link | StatefulSet `<name>`, whose owner is the `MariaDB` | Label `k8s.mariadb.com/role=primary` |
+| mariadb-operator | Owner is the `MariaDB`. The Service has no label of the operator, so the owner is the only link. The Service of a `MaxScale` has the `MaxScale` as its owner | StatefulSet `<name>`, whose owner is the `MariaDB`. The StatefulSet of a `MaxScale` has the `MaxScale` as its owner | Label `k8s.mariadb.com/role=primary` |
 | MOCO | Owner is the `MySQLCluster`. Label `app.kubernetes.io/created-by=moco` | StatefulSet `moco-<name>`, whose owner is the `MySQLCluster` | Label `moco.cybozu.com/role=primary` |
 | OpenEverest | No owner reference to the `DatabaseCluster` | No owner reference to the `DatabaseCluster` | Depends on the engine |
 

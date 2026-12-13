@@ -1,0 +1,10 @@
+{
+  "url": "k://ha-mxs-0.dbfwd-mariadb/?context=CONTEXT",
+  "namespace": "dbfwd-mariadb",
+  "user": "shop",
+  "database": "shop",
+  "kind": "Pod",
+  "name": "ha-mxs-0",
+  "owner": "mariadb-operator MariaDB ha",
+  "type": "mariadb"
+}

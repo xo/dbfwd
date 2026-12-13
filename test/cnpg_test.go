@@ -122,6 +122,11 @@ func TestCNPG(t *testing.T) {
 			c.connect(t, "cnpg", ch)
 		})
 	}
+	c.listed(t, ns, []row{
+		{kind: "Cluster", name: "pg", user: "app", database: "app"},
+		{kind: "Pooler", name: "pg-pooler-rw", user: "app", database: "app"},
+		{kind: "Database", name: "billing", user: "reporting", database: "billing"},
+	})
 	t.Run("role conflict", func(t *testing.T) {
 		t.Helper()
 		c.expectErr(t, "k://pg-ro."+ns+"/?role=rw", dbfwd.ErrRoleConflict)

@@ -285,6 +285,52 @@ var mariadbOperator = &operator{
 		}
 		return ""
 	},
+	children: []*child{mariadbMaxScale},
+}
+
+// mariadbMaxScale is a mariadb-operator MaxScale, a proxy in front of a
+// MariaDB that spec.mariaDbRef names. The person makes it, and it has no
+// owner. Its Service has its name, with a port for the admin API and one for
+// each listener. MaxScale checks a password against the MariaDB, whose users
+// have the host %, so the accounts of the MariaDB work through it. Read at
+// 26.10.2.
+var mariadbMaxScale = &child{
+	kind:     "MaxScale",
+	resource: "maxscales.k8s.mariadb.com",
+	cluster: func(obj object) string {
+		// dbfwd reads only the namespace of the URL
+		if ns := obj.str("spec", "mariaDbRef", "namespace"); ns != "" && ns != obj.str("metadata", "namespace") {
+			return ""
+		}
+		return obj.str("spec", "mariaDbRef", "name")
+	},
+	role: func(object) string { return "" },
+	apply: func(obj object, f *found) {
+		// the pods of the MariaDB are not the pods of MaxScale
+		f.forward, f.port, f.pods = "service/"+obj.name(), maxScalePort(obj, f.role), ""
+	},
+}
+
+// maxScalePort returns the port of the listener of a MaxScale for the role.
+// A readconnroute service whose router_options name slave serves ro, and any
+// other service serves rw. With no match it returns the port of the first
+// service, and with no service it returns 3306, the default of the operator.
+func maxScalePort(obj object, role string) int {
+	services := obj.list("spec", "services")
+	for _, s := range services {
+		ro := s.str("router") == "readconnroute" && strings.Contains(s.str("params", "router_options"), "slave")
+		if ro == (role == roleRO) {
+			if port := s.num("listener", "port"); port != 0 {
+				return port
+			}
+		}
+	}
+	if len(services) != 0 {
+		if port := services[0].num("listener", "port"); port != 0 {
+			return port
+		}
+	}
+	return 3306
 }
 
 // keyRef reads a SecretKeySelector at path, with the default name and the
