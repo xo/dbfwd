@@ -10,11 +10,14 @@ package k8s
 
 import (
 	"context"
+	"crypto/x509"
+	"encoding/pem"
 	"errors"
 	"fmt"
 	"maps"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/xo/dburl"
@@ -80,12 +83,16 @@ func (b backend) Open(ctx context.Context, u *dburl.URL, cfg dbfwd.Config) (*dbf
 	if req.port != 0 {
 		port = req.port
 	}
+	tls, err := tlsOf(ctx, k, f)
+	if err != nil {
+		return nil, err
+	}
 	t, err := startManaged(ctx, k, &picker{k: k, forward: f.forward, pods: f.pods, port: port}, reconnectWait)
 	if err != nil {
 		return nil, fmt.Errorf("forwarding to %s: %w", f.target, err)
 	}
 	return &dbfwd.Opened{
-		URL:      localURL(f.scheme, user, password, t.port(), database, f.tls, req.query),
+		URL:      localURL(f.scheme, user, password, t.port(), database, tls, req.query),
 		User:     user,
 		Database: database,
 		Target:   f.target,
@@ -165,8 +172,101 @@ func pickAccount(ctx context.Context, k *kube, req request, f *found) (account, 
 	return f.account, nil
 }
 
+// tlsInfo is what the local URL says about the TLS of the endpoint.
+type tlsInfo struct {
+	// on is set when the endpoint serves TLS.
+	on bool
+
+	// ca is the PEM text of the certificate authority, and serverName a name
+	// that the certificate holds. Each is empty when dbfwd did not find it.
+	ca, serverName string
+}
+
+// tlsOf reads the certificate authority and the certificate of an endpoint
+// that serves TLS (D19). A Secret that dbfwd cannot read leaves the driver to
+// check the certificate as it does without it, so a missing or forbidden
+// Secret is not an error.
+func tlsOf(ctx context.Context, k *kube, f *found) (tlsInfo, error) {
+	info := tlsInfo{on: f.tls}
+	if !f.tls {
+		return info, nil
+	}
+	ca, err := readOptional(ctx, k, f.ca)
+	if err != nil {
+		return tlsInfo{}, err
+	}
+	cert, err := readOptional(ctx, k, f.cert)
+	if err != nil {
+		return tlsInfo{}, err
+	}
+	want := ""
+	if f.serverName != "" {
+		want = f.serverName + "." + k.namespace + ".svc"
+	}
+	info.ca = ca
+	info.serverName = serverName(cert, want, f.serverName)
+	if info.serverName == "" && ca != "" {
+		// the operator signs the certificate with this CA, and names want
+		info.serverName = want
+	}
+	if info.serverName == "" {
+		// a CA without a name to check fails on 127.0.0.1
+		info.ca = ""
+	}
+	return info, nil
+}
+
+// readOptional reads a credential that dbfwd can do without: one with no
+// source, or in a Secret that is missing or that RBAC forbids.
+func readOptional(ctx context.Context, k *kube, c credential) (string, error) {
+	if !c.known() {
+		return "", nil
+	}
+	v, err := c.resolve(ctx, k)
+	if errors.Is(err, errNotFound) || errors.Is(err, dbfwd.ErrForbidden) {
+		return "", nil
+	}
+	return v, err
+}
+
+// serverName returns a name that the certificate in the PEM text holds:
+// want when the certificate holds it, else its first DNS name. A wildcard
+// name gets service as its first label. It returns empty when the text holds
+// no certificate with a DNS name.
+func serverName(text, want, service string) string {
+	b := []byte(text)
+	for {
+		var block *pem.Block
+		block, b = pem.Decode(b)
+		if block == nil {
+			return ""
+		}
+		if block.Type != "CERTIFICATE" {
+			continue
+		}
+		// the first certificate is that of the server
+		cert, err := x509.ParseCertificate(block.Bytes)
+		if err != nil {
+			return ""
+		}
+		if want != "" && cert.VerifyHostname(want) == nil {
+			return want
+		}
+		for _, name := range cert.DNSNames {
+			if rest, ok := strings.CutPrefix(name, "*."); ok {
+				if service == "" {
+					continue
+				}
+				name = service + "." + rest
+			}
+			return name
+		}
+		return ""
+	}
+}
+
 // localURL builds the URL of the local end.
-func localURL(scheme, user, password string, port int, database string, tls bool, query url.Values) string {
+func localURL(scheme, user, password string, port int, database string, tls tlsInfo, query url.Values) string {
 	u := url.URL{Scheme: scheme, Host: "127.0.0.1:" + strconv.Itoa(port)}
 	switch {
 	case user != "" && password != "":
@@ -176,9 +276,19 @@ func localURL(scheme, user, password string, port int, database string, tls bool
 	}
 	q := url.Values{}
 	maps.Copy(q, query)
-	if tls && !q.Has("tls") {
+	if tls.on && !q.Has("tls") {
 		// the drivers of usql for these databases read tls from the query
 		q.Set("tls", "true")
+	}
+	// the drivers refuse tls_ca with tls_skip_verify, and a person who sets
+	// any of these keys chooses the check
+	if tls.serverName != "" && q.Get("tls") == "true" && !q.Has("tls_ca") && !q.Has("tls_server_name") && !q.Has("tls_skip_verify") {
+		// with no CA, the driver checks the certificate against the system
+		// roots, as for one that a public CA signs
+		if tls.ca != "" {
+			q.Set("tls_ca", tls.ca)
+		}
+		q.Set("tls_server_name", tls.serverName)
 	}
 	if database != "" {
 		if scheme == "sqlserver" {

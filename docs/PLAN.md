@@ -99,10 +99,7 @@ fake tool and recorded output for the tests (D12).
 
 ## Next steps
 
-1. Give the drivers of `usql` a way to accept the certificate of a TLS endpoint
-   through a forward, such as that of ECK, whose name is not `127.0.0.1`. This
-   is work in `dbimp`.
-2. Tier 3 databases: add the pod spec rules of each in `docs/LOOKUP.md`.
+1. Tier 3 databases: add the pod spec rules of each in `docs/LOOKUP.md`.
 
 ## Open questions
 

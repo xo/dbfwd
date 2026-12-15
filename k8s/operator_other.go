@@ -25,8 +25,14 @@ var eck = &operator{
 			port:    9200,
 			role:    pick(role),
 			tls:     !cr.boolean("spec", "http", "tls", "selfSignedCertificate", "disabled"),
-			account: elastic,
-			users:   map[string]account{"elastic": elastic},
+			// the public Secret holds the certificate, and ca.crt unless a
+			// custom certificate, such as one from cert-manager, comes with no
+			// CA. A certificate that ECK signs names each Service.
+			ca:         caOf(name + "-es-http-certs-public"),
+			cert:       certOf(name + "-es-http-certs-public"),
+			serverName: name + "-es-http",
+			account:    elastic,
+			users:      map[string]account{"elastic": elastic},
 		}, nil
 	},
 	roleOf: func(string, string) string { return "" },
@@ -66,14 +72,31 @@ var openSearch = &operator{
 		if len(pools) == 0 {
 			return nil, fmt.Errorf("reading the node pools of the OpenSearchCluster %s: %w", name, dbfwd.ErrNotFound)
 		}
+		// with generate, the operator signs the certificate, puts it and its
+		// CA in <name>-http-cert, and names <name>.<namespace>.svc. Else the
+		// person names a Secret, such as one from cert-manager, and its CA is
+		// in caSecret or in the same Secret.
+		var ca, cert credential
+		serverName := orDefault(cr.str("spec", "general", "serviceName"), name)
+		switch secret := cr.str("spec", "security", "tls", "http", "secret", "name"); {
+		case !tls:
+		case cr.boolean("spec", "security", "tls", "http", "generate"):
+			ca, cert, serverName = caOf(name+"-http-cert"), certOf(name+"-http-cert"), name
+		case secret != "":
+			ca = caOf(orDefault(cr.str("spec", "security", "tls", "http", "caSecret", "name"), secret))
+			cert = certOf(secret)
+		}
 		return &found{
-			scheme:  "opensearch",
-			pods:    prefix + "opensearch-cluster=" + name + "," + prefix + "opensearch-nodepool in (" + strings.Join(pools, ",") + ")",
-			port:    port,
-			role:    pick(role),
-			tls:     tls,
-			account: admin,
-			users:   map[string]account{"admin": admin},
+			scheme:     "opensearch",
+			pods:       prefix + "opensearch-cluster=" + name + "," + prefix + "opensearch-nodepool in (" + strings.Join(pools, ",") + ")",
+			port:       port,
+			role:       pick(role),
+			tls:        tls,
+			ca:         ca,
+			cert:       cert,
+			serverName: serverName,
+			account:    admin,
+			users:      map[string]account{"admin": admin},
 		}, nil
 	},
 	roleOf: func(string, string) string { return "" },
@@ -98,6 +121,12 @@ var solr = &operator{
 		}
 		if cr.get("spec", "solrTLS") != nil {
 			f.port, f.tls = 443, true
+			// the person supplies the TLS Secret, often from cert-manager,
+			// which holds tls.crt, and ca.crt when a private CA signs it
+			if secret := cr.str("spec", "solrTLS", "pkcs12Secret", "name"); secret != "" {
+				f.ca, f.cert = caOf(secret), certOf(secret)
+				f.serverName = name + "-solrcloud-common"
+			}
 		}
 		if cr.str("spec", "solrSecurity", "authenticationType") == "Basic" {
 			admin := account{user: literal("admin"), password: fromSecret(name+"-solrcloud-security-bootstrap", "admin")}
@@ -203,8 +232,12 @@ var arango = &operator{
 			port:    8529,
 			role:    pick(role),
 			tls:     cr.str("spec", "tls", "caSecretName") != "None",
-			account: root,
-			users:   map[string]account{"root": root},
+			// the operator signs the certificate with the CA of
+			// spec.tls.caSecretName, and names <name>.<namespace>.svc
+			ca:         caOf(orDefault(cr.str("spec", "tls", "caSecretName"), name+"-ca")),
+			serverName: name,
+			account:    root,
+			users:      map[string]account{"root": root},
 		}, nil
 	},
 	roleOf: func(string, string) string { return "" },

@@ -1,0 +1,10 @@
+{
+  "url": "k+eck://es-cm.dbfwd-cert-manager/?context=CONTEXT",
+  "namespace": "dbfwd-cert-manager",
+  "user": "elastic",
+  "database": "",
+  "kind": "Elasticsearch",
+  "name": "es-cm",
+  "owner": "ECK Elasticsearch es-cm",
+  "type": "elasticsearch"
+}

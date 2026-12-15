@@ -14,23 +14,25 @@ const (
 	clickhouseRelease = "release-0.27.4"
 )
 
+// installECK installs ECK from its published manifests.
+func installECK(t *testing.T) error {
+	t.Helper()
+	base := "https://download.elastic.co/downloads/eck/" + eckRelease + "/"
+	applyURLs(t, base+"crds.yaml", base+"operator.yaml")
+	rollout(t, "elastic-system", "statefulset/elastic-operator")
+	return nil
+}
+
 func TestECK(t *testing.T) {
 	suite{
 		name: "eck", operator: "ECK", crd: "elasticsearches.elasticsearch.k8s.elastic.co",
-		install: func(t *testing.T) error {
-			t.Helper()
-			base := "https://download.elastic.co/downloads/eck/" + eckRelease + "/"
-			applyURLs(t, base+"crds.yaml", base+"operator.yaml")
-			rollout(t, "elastic-system", "statefulset/elastic-operator")
-			return nil
-		},
+		install: installECK,
 		fixture: `
 apiVersion: elasticsearch.k8s.elastic.co/v1
 kind: Elasticsearch
 metadata: {name: es}
 spec:
   version: 9.2.0
-  http: {tls: {selfSignedCertificate: {disabled: true}}}
   nodeSets:
   - name: default
     count: 1
@@ -80,7 +82,7 @@ spec:
   security:
     tls:
       transport: {generate: true, perNode: true}
-      http: {enabled: false}
+      http: {generate: true}
   nodePools:
   - component: nodes
     replicas: 1

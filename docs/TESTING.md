@@ -207,6 +207,7 @@ namespace `dbfwd-<suite>`, and deletes that namespace when it ends. Set
 | `TestZalando`, `TestCrunchyPGO`, `TestStackGres` | The PostgreSQL operators of tier 1 |
 | `TestOracleMySQLOperator`, `TestPerconaXtraDB`, `TestPerconaServer`, `TestTiDB`, `TestVitess` | The MySQL operators of tier 1 |
 | `TestECK`, `TestOpenSearch`, `TestSolr`, `TestAltinityClickHouse` | Search and analytics |
+| `TestCertManager` | An Elasticsearch whose certificate cert-manager issues from a private CA, for a name that no Service has (D19) |
 | `TestCassOperator`, `TestScylla`, `TestArangoDB`, `TestCrateDB`, `TestCouchbase` | The other operators of tier 1 |
 | `TestOpenEverest` | OpenEverest with its `pxc` engine |
 | `TestOfficialImages`, `TestBitnamiPostgres` | Databases with no operator: a secretKeyRef, a `_FILE` variable, `envFrom`, a Helm release, a Deployment and an exporter beside the database |
@@ -214,7 +215,10 @@ namespace `dbfwd-<suite>`, and deletes that namespace when it ends. Set
 
 Each suite checks the connection with the protocol of its database: SQL for
 PostgreSQL, MySQL, TiDB, Vitess, CrateDB and ClickHouse, CQL for Cassandra
-and Scylla, and an HTTP request with the credentials for the rest.
+and Scylla, and an HTTP request with the credentials for the rest. ECK,
+OpenSearch, kube-arangodb and the cert-manager suite serve TLS, so their
+suites run a statement through the `dbimp` driver, which checks the
+certificate with the CA and the server name that `dbfwd` adds (D19).
 
 Run a suite with `-update` to write its replay files to `testdata/`. The
 tests then run `kubectl` through `test/cmd/kubectl-record`, which records each

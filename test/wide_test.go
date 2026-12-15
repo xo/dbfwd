@@ -136,7 +136,6 @@ spec:
   mode: Single
   image: arangodb/arangodb:3.12.2
   externalAccess: {type: None}
-  tls: {caSecretName: None}
   bootstrap: {passwordSecretNames: {root: Auto}}
 `,
 		ready: func(t *testing.T, ns string) {

@@ -164,6 +164,7 @@ jobs:
           - TestStackGres
           - TestTiDB
           - TestECK
+          - TestCertManager
           - TestOpenSearch
           - TestSolr
           - TestAltinityClickHouse

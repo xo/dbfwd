@@ -887,3 +887,135 @@ func TestPodPortOfService(t *testing.T) {
 		}
 	})
 }
+
+// testCA is the PEM text of a certificate authority, for the TLS tests.
+const testCA = "-----BEGIN CERTIFICATE-----\nMIIBtest\n-----END CERTIFICATE-----\n"
+
+// addECK adds the Elasticsearch es, with TLS on, and its Service and pod. ca
+// adds the public Secret with ca.crt.
+func addECK(r *fakeRunner, ca bool) {
+	r.add("elasticsearches.elasticsearch.k8s.elastic.co", map[string]any{"metadata": meta("es", nil)})
+	r.add("service", map[string]any{
+		"metadata": meta("es-es-http", nil, "elasticsearch.k8s.elastic.co/v1", "Elasticsearch", "es"),
+		"spec": map[string]any{
+			"selector": map[string]any{"elasticsearch.k8s.elastic.co/cluster-name": "es"},
+			"ports":    []any{map[string]any{"port": 9200}},
+		},
+	})
+	r.add("pod", map[string]any{"metadata": meta("es-es-default-0", map[string]string{"elasticsearch.k8s.elastic.co/cluster-name": "es"})})
+	r.add("secret", secret("es-es-elastic-user", map[string]string{"elastic": "elastic-pass"}))
+	if ca {
+		r.add("secret", secret("es-es-http-certs-public", map[string]string{"ca.crt": testCA, "tls.crt": "cert"}))
+	}
+}
+
+// TestTLSCertificateAuthority checks that the local URL of a TLS endpoint
+// carries the CA of the operator and the name in its certificate, so that the
+// driver checks the certificate through the forward.
+func TestTLSCertificateAuthority(t *testing.T) {
+	t.Parallel()
+	for _, test := range []struct {
+		name, raw string
+		ca        bool
+		want      url.Values
+		notWant   []string
+	}{
+		{
+			name: "ca", raw: "k://es.search/", ca: true,
+			want: url.Values{"tls": {"true"}, "tls_ca": {testCA}, "tls_server_name": {"es-es-http.search.svc"}},
+		},
+		{
+			name: "no secret", raw: "k://es.search/",
+			want: url.Values{"tls": {"true"}}, notWant: []string{"tls_ca", "tls_server_name"},
+		},
+		{
+			name: "skip verify", raw: "k://es.search/?tls_skip_verify=true", ca: true,
+			want: url.Values{"tls": {"true"}, "tls_skip_verify": {"true"}}, notWant: []string{"tls_ca", "tls_server_name"},
+		},
+		{
+			name: "own server name", raw: "k://es.search/?tls_server_name=es.example.com", ca: true,
+			want: url.Values{"tls": {"true"}, "tls_server_name": {"es.example.com"}}, notWant: []string{"tls_ca"},
+		},
+		{
+			name: "tls off", raw: "k://es.search/?tls=false", ca: true,
+			want: url.Values{"tls": {"false"}}, notWant: []string{"tls_ca", "tls_server_name"},
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			r := newFake()
+			addECK(r, test.ca)
+			o, err := open(t, r, test.raw)
+			if err != nil {
+				t.Fatalf("Open error = %v", err)
+			}
+			q := localOf(t, o).Query()
+			for k, v := range test.want {
+				if got := q[k]; !reflect.DeepEqual(got, v) {
+					t.Errorf("%s = %q, expected %q", k, got, v)
+				}
+			}
+			for _, k := range test.notWant {
+				if q.Has(k) {
+					t.Errorf("the local URL has %s, expected none", k)
+				}
+			}
+		})
+	}
+}
+
+func TestTLSCertificateAuthorityOfArangoDB(t *testing.T) {
+	t.Parallel()
+	r := newFake()
+	r.add("arangodeployments.database.arangodb.com", map[string]any{"metadata": meta("adb", nil)})
+	addService(r, "adb")
+	r.add("secret", secret("adb-ca", map[string]string{"ca.crt": testCA, "ca.key": "key"}))
+	o, err := open(t, r, "k://adb.db/")
+	if err != nil {
+		t.Fatalf("Open error = %v", err)
+	}
+	q := localOf(t, o).Query()
+	if q.Get("tls_ca") != testCA || q.Get("tls_server_name") != "adb.db.svc" {
+		t.Errorf("local URL query = %v, expected the CA of adb-ca and adb.db.svc", q)
+	}
+}
+
+func TestTLSCertificateAuthorityOfOpenSearch(t *testing.T) {
+	t.Parallel()
+	for _, test := range []struct {
+		name     string
+		generate bool
+		server   string
+	}{
+		{"generate", true, "os.search.svc"},
+		{"custom certificates", false, ""},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			r := newFake()
+			r.add("opensearchclusters.opensearch.org", map[string]any{
+				"apiVersion": "opensearch.org/v1",
+				"metadata":   meta("os", nil),
+				"spec": map[string]any{
+					"general":   map[string]any{"httpPort": 9200},
+					"nodePools": []any{map[string]any{"component": "nodes"}},
+					"security":  map[string]any{"tls": map[string]any{"http": map[string]any{"generate": test.generate}}},
+				},
+			})
+			r.add("pod", map[string]any{"metadata": meta("os-nodes-0", map[string]string{
+				"opensearch.org/opensearch-cluster":  "os",
+				"opensearch.org/opensearch-nodepool": "nodes",
+			})})
+			r.add("secret", secret("os-admin-password", map[string]string{"username": "admin", "password": "admin-pass"}))
+			r.add("secret", secret("os-http-cert", map[string]string{"ca.crt": testCA}))
+			o, err := open(t, r, "k://os.search/")
+			if err != nil {
+				t.Fatalf("Open error = %v", err)
+			}
+			q := localOf(t, o).Query()
+			if q.Get("tls") != "true" || q.Get("tls_server_name") != test.server || (test.server != "") != q.Has("tls_ca") {
+				t.Errorf("local URL query = %v, expected tls=true and the server name %q", q, test.server)
+			}
+		})
+	}
+}

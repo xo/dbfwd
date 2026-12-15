@@ -154,9 +154,35 @@ no selector because the operator writes its endpoints.
 | Couchbase Operator, 2.9.4 | `CouchbaseCluster`, `couchbase.com/v2` | The user of the admin Secret | `spec.security.adminSecret`, which the person makes, keys `username`, `password` | The client Service carries only the admin port, so dbfwd forwards to a pod, on 8093 for queries | `couchbase_cluster=<name>,couchbase_service_query=enabled`. Pods are owned by the CR. The chart runs the Enterprise image |
 
 A TLS endpoint gets `tls=true` in the local URL, which the drivers of `usql`
-read. The certificate names the Services of the cluster and not
-`127.0.0.1`, so a driver that checks it refuses the connection. The fixtures
-turn TLS off.
+read. The certificate names the Services of the cluster and not `127.0.0.1`.
+So `dbfwd` reads the CA (the certificate authority) that signs the
+certificate, and the certificate itself, from the Secrets where the operator
+keeps them (D19). It adds `tls_ca`, the PEM text of the CA, and
+`tls_server_name`, a name that the certificate holds. The drivers of `dbimp`
+v0.27.0 and later read both keys and check the certificate through the
+forward.
+
+| Operator | CA and certificate | Name it prefers |
+| --- | --- | --- |
+| ECK | Secret `<name>-es-http-certs-public`, keys `ca.crt` and `tls.crt`. ECK copies a custom certificate there, such as one from cert-manager, with its CA when it has one | `<name>-es-http.<namespace>.svc` |
+| OpenSearch Operator | With `spec.security.tls.http.generate`, Secret `<name>-http-cert`. Else the Secret `spec.security.tls.http.secret`, with the CA in `caSecret`, or in the same Secret | `<serviceName>.<namespace>.svc`, or `<name>.<namespace>.svc` with `generate` |
+| Solr Operator | The Secret `spec.solrTLS.pkcs12Secret`, which the person supplies. cert-manager writes `tls.crt` there, and `ca.crt` when a private CA signs it | `<name>-solrcloud-common.<namespace>.svc` |
+| kube-arangodb | Secret `spec.tls.caSecretName`, default `<name>-ca`, key `ca.crt`. The operator signs each certificate | `<name>.<namespace>.svc` |
+
+`dbfwd` picks the server name from the certificate: the name it prefers when
+the certificate holds it, else the first DNS name of the certificate. A
+wildcard name gets the name of the Service as its first label. With no
+certificate to read, `dbfwd` uses the name it prefers when it has the CA,
+because the operator signed the certificate for it.
+
+A certificate that a public CA signs leaves no `ca.crt`, so the URL gets
+`tls_server_name` alone, and the driver checks against the system roots.
+When `dbfwd` can read neither, the URL has `tls=true` alone. A person who sets
+`tls_ca`, `tls_server_name` or `tls_skip_verify` in the URL chooses the check,
+and `dbfwd` then adds neither key. The fixtures of ECK, OpenSearch and
+kube-arangodb turn TLS on, `TestCertManager` runs an Elasticsearch with a
+certificate from a private CA of cert-manager, and the suites connect through
+the `dbimp` driver.
 
 ### Tier 2: operators with a limit
 

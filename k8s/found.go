@@ -26,6 +26,21 @@ type credential struct {
 	transform func(string) (string, error)
 }
 
+// caOf is the certificate authority in the key ca.crt of a Secret, which a
+// Secret of custom certificates can lack.
+func caOf(secret string) credential {
+	c := fromSecret(secret, "ca.crt")
+	c.optional = true
+	return c
+}
+
+// certOf is the certificate in the key tls.crt of a Secret.
+func certOf(secret string) credential {
+	c := fromSecret(secret, "tls.crt")
+	c.optional = true
+	return c
+}
+
 // literal is a credential with a plain value.
 func literal(v string) credential {
 	return credential{value: v, set: true}
@@ -107,6 +122,16 @@ type found struct {
 
 	// tls is set when the endpoint serves TLS, as ECK does by default.
 	tls bool
+
+	// ca is the key of the Secret that holds the certificate authority of
+	// the endpoint, and cert the key that holds its certificate, such as one
+	// that cert-manager issued. serverName is the Service whose name dbfwd
+	// prefers when the certificate holds it. With them, the driver checks the
+	// certificate through the forward. They are empty when dbfwd cannot find
+	// them.
+	ca         credential
+	cert       credential
+	serverName string
 
 	// pods is the label selector of the pods of the role. A Service with no
 	// selector, whose endpoints an operator writes, cannot be forwarded to,

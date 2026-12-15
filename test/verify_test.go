@@ -13,6 +13,9 @@ import (
 
 	_ "github.com/ClickHouse/clickhouse-go/v2"
 	"github.com/gocql/gocql"
+	_ "github.com/xo/dbimp/arangodb"
+	_ "github.com/xo/dbimp/elasticsearch"
+	_ "github.com/xo/dbimp/opensearch"
 	"github.com/xo/dburl"
 
 	"github.com/xo/dbfwd"
@@ -74,15 +77,50 @@ func probe(ctx context.Context, local *dburl.URL, fwd *dbfwd.Forward) (string, s
 	case "cassandra":
 		return fwd.User, "", cql(local, fwd.User, pass)
 	case "elasticsearch", "opensearch":
+		if tlsOn(local) {
+			return fwd.User, "", driverQuery(ctx, local, "SELECT 1")
+		}
 		return fwd.User, "", get(ctx, local, "/", fwd.User, pass)
 	case "solr":
 		return fwd.User, "", get(ctx, local, "/solr/admin/info/system?wt=json", fwd.User, pass)
 	case "arangodb":
+		if tlsOn(local) {
+			return fwd.User, "", driverQuery(ctx, local, "RETURN 1")
+		}
 		return fwd.User, "", get(ctx, local, "/_api/version", fwd.User, pass)
 	case "couchbase":
 		return fwd.User, "", get(ctx, local, "/query/service?statement=SELECT%201", fwd.User, pass)
 	}
 	return "", "", fmt.Errorf("no probe for the scheme %s", local.SchemeName)
+}
+
+// tlsOn reports whether the local URL asks for TLS.
+func tlsOn(local *dburl.URL) bool {
+	return local.Query().Get("tls") == "true"
+}
+
+// driverQuery opens the local URL with the dbimp driver, as usql does, and
+// runs one statement. Over TLS, the driver checks the certificate with the CA
+// and the server name that dbfwd puts in the URL, so the query fails when
+// dbfwd gives the wrong ones.
+func driverQuery(ctx context.Context, local *dburl.URL, stmt string) error {
+	db, err := sql.Open(local.Driver, local.DSN)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	rows, err := db.QueryContext(ctx, stmt)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	if !rows.Next() {
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		return fmt.Errorf("running %s: no row", stmt)
+	}
+	return rows.Close()
 }
 
 // sqlPair opens a database with database/sql and scans two strings.
