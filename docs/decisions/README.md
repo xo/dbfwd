@@ -30,4 +30,4 @@ Read the status before the decision.
 | [D16](D016-dbfwd-watches-the-target-and-reconnects.md) | dbfwd watches the target and reconnects | Decided |
 | [D17](D017-kubectl-dies-with-its-parent.md) | kubectl dies with its parent | Decided |
 | [D18](D018-dbfwd-lists-the-databases-it-can-reach.md) | dbfwd lists the databases it can reach | Decided |
-| [D19](D019-dbfwd-gives-the-driver-the-ca-of-a-tls-endpoint.md) | dbfwd gives the driver the CA of a TLS endpoint | Proposed |
+| [D19](D019-dbfwd-gives-the-driver-the-ca-of-a-tls-endpoint.md) | dbfwd gives the driver the CA of a TLS endpoint | Decided |

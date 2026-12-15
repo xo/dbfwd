@@ -1,6 +1,6 @@
 # D19. dbfwd gives the driver the CA of a TLS endpoint
 
-Status: Proposed.
+Status: Decided.
 
 A forward ends at `127.0.0.1`, but the certificate of a TLS endpoint names
 the Services of the cluster. So a driver that checks the certificate refuses
