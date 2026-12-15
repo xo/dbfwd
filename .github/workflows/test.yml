@@ -3,7 +3,7 @@
 # The unit job needs no cluster. It runs the unit tests and the replay tests,
 # which feed dbfwd the kubectl output that the cluster tests recorded (D12).
 # It runs on Linux, macOS and Windows, because usql ships the package on all
-# three. Lint and the formatting check run on Linux only, because they read
+# three. A failed or canceled macOS job does not fail the run. Lint and the formatting check run on Linux only, because they read
 # the source, which is the same everywhere.
 #
 # The cluster jobs run the test module against a kind cluster that dbrun, in
@@ -38,10 +38,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The nightly run leaves out macOS. GitHub often has no macOS runner
-        # free at night, and the job is then canceled and fails the run. The
-        # code is the same as the code that a push already tested on macOS.
-        os: ${{ github.event_name == 'schedule' && fromJSON('["ubuntu-latest", "windows-latest"]') || fromJSON('["ubuntu-latest", "macos-latest", "windows-latest"]') }}
+        # macOS has a job of its own, below.
+        os: [ubuntu-latest, windows-latest]
     steps:
       - name: Check out
         uses: actions/checkout@v5
@@ -87,6 +85,33 @@ jobs:
 
       - name: Test
         shell: bash
+        run: go test -race -count=2 ./...
+
+  # GitHub often has no macOS runner free. The job then waits, is canceled,
+  # and fails. So this job does not fail the run, and no job needs it. The
+  # nightly run leaves it out, because a push already tested the same code.
+  macos:
+    name: Unit macos-latest
+    runs-on: macos-latest
+    if: github.event_name != 'schedule'
+    continue-on-error: true
+    steps:
+      - name: Check out
+        uses: actions/checkout@v5
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          check-latest: true
+
+      - name: Vet
+        run: go vet ./... && (cd test && go vet ./...)
+
+      - name: Build
+        run: go build ./... && CGO_ENABLED=0 go build ./...
+
+      - name: Test
         run: go test -race -count=2 ./...
 
   cluster:
