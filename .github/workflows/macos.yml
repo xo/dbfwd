@@ -1,0 +1,41 @@
+# Runs the unit tests of dbfwd on macOS, on every push and pull request.
+#
+# This is a workflow of its own, apart from test.yml. GitHub often has no
+# macOS runner free. The job then waits, and GitHub cancels it, which fails
+# the run. A canceled job fails the run whatever the job says, so a separate
+# workflow keeps the Test run green. The nightly run leaves macOS out, because
+# a push already tested the same code.
+name: macOS
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    name: Unit macos-latest
+    runs-on: macos-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v5
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          check-latest: true
+
+      - name: Vet
+        run: go vet ./... && (cd test && go vet ./...)
+
+      - name: Build
+        run: go build ./... && CGO_ENABLED=0 go build ./...
+
+      - name: Test
+        run: go test -race -count=2 ./...
