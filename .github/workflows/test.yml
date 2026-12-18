@@ -2,8 +2,9 @@
 #
 # The unit job needs no cluster. It runs the unit tests and the replay tests,
 # which feed dbfwd the kubectl output that the cluster tests recorded (D12).
-# It runs on Linux and Windows here, and on macOS in macos.yml, because usql
-# ships the package on all three. Lint and the formatting check run on Linux
+# It runs on Linux and Windows, because usql ships the package on those and on
+# macOS. GitHub often has no macOS runner free, so on Linux the job vets and
+# builds the code for macOS instead. macos.yml runs the tests on macOS by hand. Lint and the formatting check run on Linux
 # only, because they read the source, which is the same everywhere.
 #
 # The cluster jobs run the test module against a kind cluster that dbrun, in
@@ -38,7 +39,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macOS has a workflow of its own, in macos.yml.
+        # macOS is checked by a cross build on Linux, below.
         os: [ubuntu-latest, windows-latest]
     steps:
       - name: Check out
@@ -82,6 +83,20 @@ jobs:
       - name: Build
         shell: bash
         run: go build ./... && CGO_ENABLED=0 go build ./...
+
+      - name: Vet and build for macOS
+        if: runner.os == 'Linux'
+        # go vet type checks the test files too, so this compiles every
+        # package and every test for macOS without a macOS runner.
+        env:
+          GOOS: darwin
+          CGO_ENABLED: "0"
+        run: |
+          for arch in arm64 amd64; do
+            GOARCH=$arch go vet ./...
+            GOARCH=$arch go build ./...
+            (cd test && GOARCH=$arch go vet ./...)
+          done
 
       - name: Test
         shell: bash

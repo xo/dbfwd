@@ -1,17 +1,12 @@
-# Runs the unit tests of dbfwd on macOS, on every push and pull request.
+# Runs the unit tests of dbfwd on macOS. A person starts it by hand, for
+# example before a release.
 #
-# This is a workflow of its own, apart from test.yml. GitHub often has no
-# macOS runner free. The job then waits, and GitHub cancels it, which fails
-# the run. A canceled job fails the run whatever the job says, so a separate
-# workflow keeps the Test run green. The nightly run leaves macOS out, because
-# a push already tested the same code.
+# It does not run on a push. GitHub often has no macOS runner free, and then
+# cancels the job, which fails the run. The Test workflow vets and builds the
+# code for macOS on Linux on every push instead.
 name: macOS
 
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
   workflow_dispatch:
 
 permissions:

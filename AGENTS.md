@@ -201,9 +201,11 @@ Run the tests with `-count=2`, because that is what CI runs. A test body that
 registers something in a package level registry fails the second time.
 Registration belongs in `init`.
 
-CI runs on GitHub Actions. The unit job runs on `ubuntu-latest`,
-`macos-latest` and `windows-latest`, and the cluster jobs run on
-`ubuntu-latest` only. Keep the workflow small.
+CI runs on GitHub Actions. The unit job runs on `ubuntu-latest` and
+`windows-latest`, and vets and builds the code for macOS on Linux. The tests
+run on `macos-latest` only when a person starts `macos.yml` by hand, because
+GitHub often has no macOS runner free. The cluster jobs run on `ubuntu-latest`
+only. Keep the workflow small.
 
 ## Writing documentation
 
