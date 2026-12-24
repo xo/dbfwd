@@ -103,7 +103,7 @@ fake tool and recorded output for the tests (D12).
 
 ## Open questions
 
-Ask Ken. Do not answer one on your own.
+Ask a maintainer. Do not answer one on your own.
 
 None is open now.
 

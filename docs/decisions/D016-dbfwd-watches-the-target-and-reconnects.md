@@ -2,8 +2,8 @@
 
 Status: Decided. Amends D10 and D11.
 
-Ken decided on 2026-11-07 that `dbfwd` watches what it forwards to, and
-reconnects on its own.
+Decided on 2026-11-07: `dbfwd` watches what it forwards to, and reconnects on
+its own.
 
 1. `dbfwd` always forwards to a pod that it picks itself: the pod by name, or
    a pod that the Service, the Deployment or the role of the operator

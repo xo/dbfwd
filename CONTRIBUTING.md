@@ -10,7 +10,7 @@ person. `CLAUDE.md` holds one line that imports it, for Claude Code.
 has made, one file each. Read the status of a decision before you rely on it.
 
 Do not decide an open question on your own. [`docs/PLAN.md`](docs/PLAN.md)
-holds where the work stands. Ask Ken.
+holds where the work stands. Ask a maintainer.
 
 ## Before you send a change
 

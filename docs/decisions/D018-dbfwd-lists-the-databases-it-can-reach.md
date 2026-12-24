@@ -2,7 +2,7 @@
 
 Status: Decided. Amends D10.
 
-Ken decided on 2026-11-08 that `dbfwd` lists the databases it can reach, as
+Decided on 2026-11-08: `dbfwd` lists the databases it can reach, as
 `docs/LIST.md` describes.
 
 `usql` asks for a meta command, such as `\k`, that lists the databases in a
@@ -30,7 +30,7 @@ cluster with the URL to pass to `\c`. `docs/LIST.md` holds the design.
    scope that a person typed and the fields that edit it, such as the
    namespace and the context. The backend owns the rules, so the root names
    no Kubernetes term. `dbfwd list` and the `\k` command of `usql` both call
-   it. Ken chose this form on 2026-11-08.
+   it. The maintainer chose this form on 2026-11-08.
 
 Rejected:
 

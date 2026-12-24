@@ -4,10 +4,11 @@ Every decision this project made is a file in this folder, one per decision,
 named by its number and its title. This table is the index. Find the number
 here, then open the file.
 
-Each file opens with its status. "Decided" means Ken chose it. "Proposed"
-means it is the working design and Ken has not confirmed it. "Open" means
-nobody has chosen yet. A decision that changes an earlier one says so in its
-status, as "Amends D1", and the earlier one says it back, as "Amended by D2".
+Each file opens with its status. "Decided" means a maintainer chose it.
+"Proposed" means it is the working design and no maintainer has confirmed it.
+"Open" means nobody has chosen yet. A decision that changes an earlier one
+says so in its status, as "Amends D1", and the earlier one says it back, as
+"Amended by D2".
 Read the status before the decision.
 
 | No. | Title | Status |

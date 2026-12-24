@@ -21,7 +21,8 @@ backends that come later, and the next steps.
 
 These hold in every `xo` repository, for every coding agent.
 
-1. Stage changes for review. Commit and push only when Ken says so.
+1. Stage changes for review. Commit and push only when a maintainer
+   says so.
 2. Load the `simple-english` skill before you write any text that a person
    reads: a document, a code comment, an error message or a commit message.
    Follow it for that text.
@@ -35,7 +36,7 @@ every other agent read the same rules. Edit this file, not that one.
 
 | If you are | Read |
 | --- | --- |
-| deciding what to build | `docs/PLAN.md`, which holds the open questions. Ask Ken. Do not answer one on your own |
+| deciding what to build | `docs/PLAN.md`, which holds the open questions. Ask a maintainer. Do not answer one on your own |
 | working on `Resolve` or the `Forward` | `docs/API.md`, then D2, D3, D11 and D15 |
 | working on the URL | `docs/URL.md`, then D5 and D6 |
 | working on how a name becomes a database | `docs/LOOKUP.md`, then D7 |
@@ -63,8 +64,8 @@ something is written down, it is not written down, and it is an open question.
    `github.com/xo/dburl`, and nothing else. `cmd/dbfwd`, which `usql` never
    imports, can also import `github.com/xo/dbmeta` and `github.com/xo/ox`
    (D14). The `test` module can import what its tests need. Do not add any
-   other package without asking Ken first. A backend runs the tool of its
-   vendor and links no SDK. A Kubernetes client library adds about 23 MiB to
+   other package without asking a maintainer first. A backend runs the tool of
+   its vendor and links no SDK. A Kubernetes client library adds about 23 MiB to
    a stripped `usql`, and the SDK of a cloud costs the same kind of size. If
    one ever comes, it is a separate package that the default import does not
    pull in (D3).
@@ -106,8 +107,8 @@ something is written down, it is not written down, and it is an open question.
   registry of backends. External projects use this package. It names nothing
   that only one backend has.
 - Each backend is a package of its own that registers itself from `init`.
-  `docs/PLAN.md` lists the later ones. A new one comes only when Ken chooses
-  it.
+  `docs/PLAN.md` lists the later ones. A new one comes only when a
+  maintainer chooses it.
 - `k8s/` is the Kubernetes backend. The rules of each operator live here, and
   so does the map from an operator name to a database scheme, such as `cnpg`
   to `postgres` (D8).
@@ -221,8 +222,8 @@ Name it `D<nnn>-<title>.md` with the next number. It opens with
 to `docs/decisions/README.md`. If your decision changes an earlier one, say so
 in both statuses, because a reader who finds the older one has to be told.
 
-A status of `Decided` means Ken chose it. An agent that suggests a decision
-writes `Proposed`.
+A status of `Decided` means a maintainer chose it. An agent that suggests a
+decision writes `Proposed`.
 
 Write plain English. Use short sentences and the active voice. Use `can`,
 `will` and `must`, and never `should`, `would`, `may`, `might` or `could`. Do

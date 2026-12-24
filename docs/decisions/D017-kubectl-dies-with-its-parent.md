@@ -2,8 +2,8 @@
 
 Status: Decided.
 
-Ken decided on 2026-11-08 that `kubectl` dies with its parent where the
-system allows it.
+Decided on 2026-11-08: `kubectl` dies with its parent where the system allows
+it.
 
 `usql` found that when its process is killed with SIGKILL, so that no
 `Close` runs, `kubectl port-forward` and `kubectl get pod --watch` keep
