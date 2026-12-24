@@ -198,8 +198,8 @@ the `dbimp` driver.
 ### Tier 3: no operator, but a common chart
 
 `dbfwd` reaches these through a Service or a Helm release and the container
-environment (D7). A chart sets no owner reference. None of them has its pod
-spec rules in `docs/LOOKUP.md` yet.
+environment (D7). A chart sets no owner reference. Only SQL Server has
+its pod spec rules in `docs/LOOKUP.md`. The others do not have them yet.
 
 | Database | Chart | Credentials | Service and port |
 | --- | --- | --- | --- |

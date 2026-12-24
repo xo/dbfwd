@@ -119,9 +119,10 @@ The node images are pinned by tag and digest: 1.34.11, 1.35.8, 1.36.4 and
 1.37.0. A first start takes about three minutes with the image pull, and a
 start of a stopped cluster takes about five seconds.
 
-The pinned versions live as Go data in the `test` module, one entry per
-operator or chart, as `dbmeta` keeps its container list. The CI workflow
-reads that list, and a test fails when the workflow and the list disagree.
+The pinned versions live as Go constants in the `test` module, beside the
+suites that use them. The CI workflow names each suite that it runs, and no
+test compares the two. When you add or rename a suite, change
+`.github/workflows/test.yml` too.
 
 ### What a cluster test checks
 
