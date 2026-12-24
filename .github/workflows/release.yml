@@ -1,0 +1,49 @@
+# Publishes a GitHub release when a person pushes a version tag.
+#
+# The message of the tag becomes the notes of the release, so the tag must be
+# an annotated tag. The job refuses a lightweight tag, which has no message.
+# Write the notes to a file, then make the tag and push it:
+#
+#   git tag -a --cleanup=whitespace -F notes.md v1.2.3
+#   git push origin v1.2.3
+#
+# Without --cleanup=whitespace, git drops each Markdown heading, because it
+# starts with a "#".
+#
+# To publish a tag that is already on GitHub, start this workflow by hand and
+# name the tag.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to publish
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v5
+
+      - name: Publish the release
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The checkout can replace an annotated tag with a lightweight one,
+          # so fetch the tag itself.
+          git fetch --force origin "refs/tags/$TAG:refs/tags/$TAG"
+          if [ "$(git cat-file -t "refs/tags/$TAG")" != tag ]; then
+            echo "$TAG is not an annotated tag, so it holds no release notes"
+            exit 1
+          fi
+          gh release create "$TAG" --verify-tag --title "$TAG" --notes-from-tag
