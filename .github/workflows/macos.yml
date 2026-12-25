@@ -4,6 +4,9 @@
 # It does not run on a push. GitHub often has no macOS runner free, and then
 # cancels the job, which fails the run. The Test workflow vets and builds the
 # code for macOS on Linux on every push instead.
+#
+# The runner is an Intel one, because GitHub is short of arm64 macOS runners.
+# So no job runs the arm64 code, and only the Test workflow compiles it.
 name: macOS
 
 on:
@@ -14,8 +17,8 @@ permissions:
 
 jobs:
   unit:
-    name: Unit macos-latest
-    runs-on: macos-latest
+    name: Unit macos-15-intel
+    runs-on: macos-15-intel
     steps:
       - name: Check out
         uses: actions/checkout@v5

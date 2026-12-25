@@ -204,7 +204,7 @@ Registration belongs in `init`.
 
 CI runs on GitHub Actions. The unit job runs on `ubuntu-latest` and
 `windows-latest`, and vets and builds the code for macOS on Linux. The tests
-run on `macos-latest` only when a person starts `macos.yml` by hand, because
+run on `macos-15-intel` only when a person starts `macos.yml` by hand, because
 GitHub often has no macOS runner free. The cluster jobs run on `ubuntu-latest`
 only. Keep the workflow small.
 
